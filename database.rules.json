@@ -1,0 +1,27 @@
+{
+  "rules": {
+    "rooms": {
+      "$roomId": {
+        ".read": "auth != null",
+        ".write": "auth != null && (!data.exists() ? newData.child('hostUid').val() === auth.uid : (!newData.exists() ? data.child('hostUid').val() === auth.uid : newData.child('hostUid').val() === data.child('hostUid').val()))",
+        "players": {
+          "$playerUid": {
+            ".write": "auth != null && auth.uid === $playerUid"
+          }
+        }
+      }
+    },
+    "presence": {
+      ".read": "auth != null",
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid"
+      }
+    },
+    "invitations": {
+      "$targetUid": {
+        ".read": "auth != null && (auth.uid === $targetUid || data.child('fromUid').val() === auth.uid)",
+        ".write": "auth != null && (!newData.exists() ? (auth.uid === $targetUid || data.child('fromUid').val() === auth.uid) : (auth.uid !== $targetUid && newData.child('fromUid').val() === auth.uid && newData.child('toUid').val() === $targetUid && (!data.exists() || data.child('expiresAt').val() < now)))"
+      }
+    }
+  }
+}

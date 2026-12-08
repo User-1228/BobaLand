@@ -6,11 +6,11 @@ const ShopArt = {
     push();
     // Soft pastel wall
     noStroke();
-    fill('#FDE5E9');
+    fill(THEME.panelFill);
     rect(0, 56, GameState.BASE_W, 174);
 
     // Subtle vertical wallpaper stripes
-    fill('#FAD9DF');
+    fill(THEME.bgLightPink);
     for (let x = 0; x < GameState.BASE_W; x += 64) {
       rect(x, 56, 28, 174);
     }
@@ -33,16 +33,97 @@ const ShopArt = {
       ellipse(x, 78, 12, 14);
     }
 
-    // Potted pastel plant on left shelf
-    fill('#F4A9B4');
-    stroke('#C9828E');
-    strokeWeight(1.5);
-    quad(58, 185, 102, 185, 96, 218, 64, 218);
-    noStroke();
-    fill('#9ECBA8');
-    ellipse(70, 170, 22, 34);
-    ellipse(90, 172, 22, 32);
-    ellipse(80, 160, 20, 38);
+    const decos = GameState.equippedDecorations || [];
+
+    // Equipped Decoration: Christmas Garland & Lights along ceiling
+    if (decos.includes('christmas_garland')) {
+      noFill();
+      stroke('#3E7351');
+      strokeWeight(6);
+      beginShape();
+      vertex(0, 64);
+      for (let x = 0; x < GameState.BASE_W; x += 160) {
+        bezierVertex(x + 40, 88, x + 120, 88, x + 160, 64);
+      }
+      endShape();
+      noStroke();
+      for (let x = 40; x < GameState.BASE_W; x += 80) {
+        fill(x % 160 === 40 ? '#FFE88A' : '#D95F6E');
+        ellipse(x, 78, 12, 12);
+      }
+    }
+
+    // Equipped Decoration: Party Balloons on left wall
+    if (decos.includes('balloons')) {
+      stroke('#B67D8A');
+      strokeWeight(1.4);
+      line(142, 130, 152, 212);
+      line(164, 116, 156, 212);
+      line(184, 134, 160, 212);
+      fill('#F7A9B3');
+      ellipse(142, 118, 22, 26);
+      fill('#B5E2FA');
+      ellipse(164, 102, 24, 28);
+      fill('#FBE067');
+      ellipse(184, 122, 22, 26);
+    }
+
+    // Equipped Decoration: Stuffed Bunny on left shelf
+    if (decos.includes('stuffed_animal')) {
+      fill('#FFF5F7');
+      stroke('#B67D8A');
+      strokeWeight(1.6);
+      ellipse(208, 164, 10, 24);
+      ellipse(222, 164, 10, 24);
+      ellipse(215, 184, 34, 28);
+      ellipse(215, 204, 30, 20);
+      noStroke();
+      fill('#734B4F');
+      ellipse(209, 182, 3.5, 4.5);
+      ellipse(221, 182, 3.5, 4.5);
+    }
+
+    // Equipped Decoration: Boba Cat Statue on right shelf
+    if (decos.includes('mini_statue')) {
+      fill('#EAE0DC');
+      stroke('#9C8B8E');
+      strokeWeight(1.6);
+      rect(918, 202, 36, 12, 3);
+      triangle(922, 174, 930, 158, 934, 174);
+      triangle(950, 174, 942, 158, 938, 174);
+      ellipse(936, 184, 28, 24);
+      ellipse(936, 198, 24, 18);
+    }
+
+    // Equipped Decoration: Monstera Plant Pot on right shelf (only when equipped)
+    if (decos.includes('monstera_pot')) {
+      fill('#E8B49A');
+      stroke('#A8745C');
+      strokeWeight(1.6);
+      quad(970, 182, 1016, 182, 1008, 216, 978, 216);
+      noStroke();
+      fill('#6CA678');
+      ellipse(978, 164, 26, 36);
+      ellipse(1008, 166, 26, 34);
+      ellipse(993, 150, 24, 40);
+    }
+
+    // Equipped Decoration: Christmas Tree on far left
+    if (decos.includes('christmas_tree')) {
+      fill('#4A7C59');
+      stroke('#2E5A44');
+      strokeWeight(1.6);
+      triangle(26, 122, -2, 168, 54, 168);
+      triangle(26, 148, -6, 198, 58, 198);
+      fill('#9E6B56');
+      rect(18, 198, 16, 18, 2);
+      noStroke();
+      fill('#FBE067');
+      ellipse(26, 118, 12, 12);
+      fill('#E8687A');
+      ellipse(16, 178, 7, 7);
+      ellipse(36, 186, 7, 7);
+    }
 
     // Cute menu chalkboard on right wall
     fill('#FDECEF');
@@ -55,28 +136,28 @@ const ShopArt = {
     textStyle(BOLD);
     textSize(14);
     textAlign(CENTER, TOP);
-    text('~ Today\'s Special ~', 1150, 100);
+    text(t('shop_art_special_title'), 1150, 100);
     fill('#D18E9B');
     textStyle(NORMAL);
     textSize(12);
-    text('Fresh Brewed Tea\n& Chewy Boba', 1150, 126);
+    text(t('shop_art_special_sub'), 1150, 126);
 
     // Counter top surface & front counter body
     noStroke();
-    fill('#F7BDC5');
+    fill(THEME.bgPink);
     rect(0, 218, GameState.BASE_W, 204);
 
     // Counter rim (where customers stand)
-    fill('#F2A6B1');
-    stroke('#D1828E');
+    fill(THEME.scrollThumb);
+    stroke(THEME.borderMauve);
     strokeWeight(2);
     rect(-2, 212, GameState.BASE_W + 4, 18, 2);
 
     // Lower counter work surface
     noStroke();
-    fill('#FBCBD1');
+    fill(THEME.sidebarBg);
     rect(0, 422, GameState.BASE_W, 298);
-    stroke('#D98C97');
+    stroke(THEME.borderMauve);
     strokeWeight(2.5);
     line(0, 422, GameState.BASE_W, 422);
     pop();
@@ -159,6 +240,52 @@ const ShopArt = {
       fill('#FBE067');
       ellipse(-46, -64, 8, 8);
       ellipse(48, -58, 7, 7);
+    } else if (mood === 'impatient') {
+      // Slightly impatient: half-lidded eyes + flat mouth
+      fill('#5A3A3E');
+      ellipse(-13, -37, 6, 5);
+      ellipse(13, -37, 6, 5);
+      noFill();
+      stroke('#5A3A3E');
+      strokeWeight(2);
+      line(-18, -42, -8, -42);
+      line(8, -42, 18, -42);
+      line(-5, -25, 5, -25);
+    } else if (mood === 'annoyed') {
+      // Visibly annoyed: angled brows + small frown
+      fill('#5A3A3E');
+      ellipse(-13, -37, 6, 6);
+      ellipse(13, -37, 6, 6);
+      noFill();
+      stroke('#5A3A3E');
+      strokeWeight(2.2);
+      line(-19, -44, -8, -41);
+      line(19, -44, 8, -41);
+      arc(0, -22, 11, 7, PI, TWO_PI);
+    } else if (mood === 'angry') {
+      // Rosy frustrated blush
+      noStroke();
+      fill(238, 108, 118, 150);
+      ellipse(-18, -30, 15, 9);
+      ellipse(18, -30, 15, 9);
+      // Angry eyes & furrowed brows
+      fill('#5A3A3E');
+      ellipse(-13, -37, 6.5, 6.5);
+      ellipse(13, -37, 6.5, 6.5);
+      noFill();
+      stroke('#5A3A3E');
+      strokeWeight(2.4);
+      line(-20, -46, -7, -41);
+      line(20, -46, 7, -41);
+      // Frown
+      arc(0, -21, 14, 9, PI, TWO_PI);
+      // Cute red anger mark on temple
+      stroke('#E45B63');
+      strokeWeight(2);
+      arc(32, -58, 8, 8, HALF_PI, PI);
+      arc(40, -58, 8, 8, 0, HALF_PI);
+      arc(32, -50, 8, 8, PI, PI + HALF_PI);
+      arc(40, -50, 8, 8, PI + HALF_PI, TWO_PI);
     } else if (mood === 'sad') {
       // Slightly worried eyes
       ellipse(-13, -38, 6, 7);
@@ -220,7 +347,8 @@ const ShopArt = {
     textStyle(BOLD);
     textSize(13);
     textAlign(CENTER, CENTER);
-    text(teaName.replace(' Tea', ''), x + w / 2, y + h - 58);
+    const teaLabel = I18N.lang === 'zh' ? tData(teaName) : teaName.replace(' Tea', '');
+    text(`${teaLabel} 🍃`, x + w / 2, y + h - 58);
     pop();
   },
 
@@ -274,7 +402,7 @@ const ShopArt = {
     textStyle(BOLD);
     textSize(12);
     textAlign(CENTER, BOTTOM);
-    text(fruitName, cx, y + h - 5);
+    text(tData(fruitName), cx, y + h - 5);
     pop();
   },
 
@@ -323,7 +451,7 @@ const ShopArt = {
     textStyle(BOLD);
     textSize(11);
     textAlign(CENTER, BOTTOM);
-    text(toppingItem.name, cx, y + h - 5);
+    text(tData(toppingItem.name), cx, y + h - 5);
     pop();
   },
 
@@ -451,11 +579,22 @@ const ShopArt = {
     vertex(-wBot, hBot);
     endShape(CLOSE);
 
-    // Cup lid
-    fill('#FCE4E8');
-    stroke('#D97E8B');
-    strokeWeight(2.2);
-    ellipse(0, hTop, wTop * 2.25, 13);
+    // Cup lid (or sealed pink film if sealed)
+    if (drink.sealed) {
+      fill('#F7A9B3');
+      stroke('#D97E8B');
+      strokeWeight(2.2);
+      ellipse(0, hTop, wTop * 2.25, 13);
+      noStroke();
+      fill('#FFF7F9');
+      ellipse(-10, hTop, 10, 4);
+      ellipse(12, hTop, 8, 4);
+    } else {
+      fill('#FCE4E8');
+      stroke('#D97E8B');
+      strokeWeight(2.2);
+      ellipse(0, hTop, wTop * 2.25, 13);
+    }
 
     // Cute BobaLand heart sticker + warm steam wisps if Warm
     noStroke();
@@ -472,59 +611,99 @@ const ShopArt = {
     pop();
   },
 
+  drawProgressBar(x, y, w, h, ratio, label, isReady = false) {
+    push();
+    const safeH = Math.max(8, h);
+    fill('#FFF7F9');
+    stroke(isReady ? '#6D9E6D' : '#C98A95');
+    strokeWeight(1.4);
+    rect(x, y, w, safeH, safeH / 2);
+
+    const fillW = Math.max(0, Math.min(1, ratio)) * (w - 4);
+    if (fillW > 0) {
+      noStroke();
+      fill(isReady ? '#A5D6A7' : '#F7A9B3');
+      rect(x + 2, y + 2, fillW, safeH - 4, (safeH - 4) / 2);
+    }
+
+    if (label) {
+      noStroke();
+      fill(THEME.textBrown);
+      textFont('Quicksand');
+      textStyle(BOLD);
+      textSize(10);
+      textAlign(CENTER, CENTER);
+      text(label, x + w / 2, y + safeH / 2);
+    }
+    pop();
+  },
+
   // Shared static illustrated shop environment (no customers) for Dashboard & Day Summary
   drawEmptyShopEnvironment() {
     this.drawCafeBackdrop();
 
     push();
-    // Shaker on back-left
+    // Cup Sealer on back-left
     fill('#FCE4E8');
     stroke('#D48690');
     strokeWeight(2);
-    rect(46, 250, 88, 148, 8);
+    rect(20, 238, 112, 174, 8);
     noStroke();
     fill('#F7B9C3');
-    rect(54, 258, 72, 16, 4);
-
-    // 3 Tea Dispensers
-    const teas = [
-      { name: 'Black Tea', color: '#D29263' },
-      { name: 'Green Tea', color: '#C6DCA3' },
-      { name: 'Oolong Tea', color: '#E2BA78' }
-    ];
-    for (let i = 0; i < teas.length; i++) {
-      this.drawTeaDispenser(355 + i * 142, 245, 112, 170, teas[i].name, teas[i].color, false, false);
-    }
-
-    // 2 Slanted Canisters
-    for (let i = 0; i < 2; i++) {
-      const cx = 800 + i * 165;
-      fill('#FCE4E8');
-      stroke('#D48690');
-      strokeWeight(1.8);
-      rect(cx, 272, 134, 134, 8);
-      line(cx, 336, cx + 134, 336);
-    }
-
-    // Straws jar
-    for (let i = 0; i < 5; i++) {
-      fill(i % 2 === 0 ? '#FFF7F9' : '#F7A9B3');
-      stroke('#D48690');
-      strokeWeight(1.4);
-      rect(1189 + i * 13, 249 + (i % 2) * 6, 8, 52, 2);
-    }
-    fill('#FCE4E8');
-    stroke('#D48690');
-    strokeWeight(1.8);
-    rect(1175, 295, 90, 115, 8);
+    rect(32, 248, 88, 18, 4);
 
     // Coaster
     fill('#FDECEF');
     stroke('#D98C97');
     strokeWeight(2);
-    ellipse(245, 404, 136, 36);
+    ellipse(202, 404, 120, 32);
 
-    // Cup stacks (Cold & Warm)
+    // Straws jar directly to the right of the cup coaster
+    for (let i = 0; i < 4; i++) {
+      fill(i % 2 === 0 ? '#FFF7F9' : '#F7A9B3');
+      stroke('#D48690');
+      strokeWeight(1.4);
+      rect(285 + i * 12, 246 + (i % 2) * 6, 8, 50, 2);
+    }
+    fill('#FCE4E8');
+    stroke('#D48690');
+    strokeWeight(1.8);
+    rect(274, 292, 72, 118, 8);
+
+    // Ice Station (former Fruit Cutter position)
+    fill('#FCE4E8');
+    stroke('#D48690');
+    strokeWeight(1.8);
+    rect(368, 266, 158, 142, 8);
+    fill('#E6F6FF');
+    stroke('#A9CFE0');
+    strokeWeight(1.4);
+    rect(400, 290, 26, 24, 4);
+    rect(434, 296, 26, 24, 4);
+    rect(468, 288, 26, 24, 4);
+
+    // Sugar Station (former Topping Cooker position)
+    fill('#FCE4E8');
+    stroke('#D48690');
+    strokeWeight(1.8);
+    rect(546, 266, 164, 142, 8);
+    fill('#FFF9FA');
+    rect(590, 294, 76, 46, 8);
+    fill('#F7B9C3');
+    rect(586, 286, 84, 14, 5);
+
+    // 4 Tea Dispensers (Black, Green, Oolong, Jasmine)
+    const teas = [
+      { name: 'Black Tea', color: '#D29263' },
+      { name: 'Green Tea', color: '#C6DCA3' },
+      { name: 'Oolong Tea', color: '#E2BA78' },
+      { name: 'Jasmine Tea', color: '#ECE8B8' }
+    ];
+    for (let i = 0; i < teas.length; i++) {
+      this.drawTeaDispenser(734 + i * 130, 245, 114, 170, teas[i].name, teas[i].color, false, false);
+    }
+
+    // Cup stacks (Cold & Warm, moved slightly upwards)
     const drawStaticCups = (rx, ry, rw, rh, isWarm) => {
       fill('#FCE4E8');
       stroke('#D48690');
@@ -545,8 +724,8 @@ const ShopArt = {
         ellipse(cx, sy, 52, 12);
       }
     };
-    drawStaticCups(18, 554, 112, 142, false);
-    drawStaticCups(140, 554, 118, 142, true);
+    drawStaticCups(18, 500, 112, 142, false);
+    drawStaticCups(140, 500, 118, 142, true);
 
     // 2x2 Fruit Bins
     const fruits = ['Strawberry', 'Mango', 'Peach', 'Lemon'];
@@ -563,28 +742,24 @@ const ShopArt = {
       this.drawToppingBin(642 + col * 135, 454 + row * 118, 118, 94, TOPPINGS_DATA[i], false, false);
     }
 
-    // Ice & Sugar bins
+    // Milk Dispenser (former Ice position) & Syrup Dispenser (former Sugar position)
     fill('#FCE4E8');
     stroke('#D18E98');
     strokeWeight(1.8);
     quad(1055, 452, 1250, 452, 1260, 558, 1067, 558);
-    fill('#E6F6FF');
-    stroke('#A9CFE0');
+    fill('#FFFDF9');
+    stroke('#C998A2');
     strokeWeight(1.4);
-    rect(1097, 470, 26, 24, 4);
-    rect(1131, 476, 26, 24, 4);
-    rect(1167, 468, 26, 24, 4);
+    rect(1132, 470, 52, 54, 6);
 
     fill('#FCE4E8');
     stroke('#D18E98');
     strokeWeight(1.8);
     quad(1075, 582, 1262, 582, 1270, 698, 1087, 698);
-    fill('#FFF9FA');
-    stroke('#D48690');
-    strokeWeight(1.6);
-    rect(1131, 606, 76, 46, 8);
-    fill('#F7B9C3');
-    rect(1127, 598, 84, 14, 5);
+    fill('#F7D29C');
+    stroke('#C998A2');
+    strokeWeight(1.4);
+    rect(1144, 602, 44, 54, 8);
     pop();
   }
 };

@@ -1,28 +1,133 @@
 // Theme palette and reusable p5.js UI drawing helpers matching Procreate references
 
+const THEMES_PALETTES = {
+  original_pink: {
+    bgPink: '#FBC6CC',
+    bgLightPink: '#FCD5DA',
+    panelFill: '#FDECEF',
+    buttonFill: '#FCE6E9',
+    buttonHover: '#FFF2F4',
+    activeTab: '#FDEFEF',
+    sidebarBg: '#FBCBD1',
+    topBarBg: '#FDE8EB',
+    pillFill: '#F9DFE3',
+    borderMauve: '#C998A2',
+    borderBrown: '#8C6B6E',
+    textMauve: '#B67D8A',
+    textBrown: '#734B4F',
+    scrollTrack: '#EBC2C7',
+    scrollThumb: '#F7A9B3'
+  },
+  strawberry_cream: {
+    bgPink: '#F7A8B5',
+    bgLightPink: '#FBBEC8',
+    panelFill: '#FFF0F3',
+    buttonFill: '#FDE2E7',
+    buttonHover: '#FFF7F9',
+    activeTab: '#FFF3F5',
+    sidebarBg: '#F9B6C1',
+    topBarBg: '#FDE4E9',
+    pillFill: '#FAD4DC',
+    borderMauve: '#C97F8E',
+    borderBrown: '#7D4A54',
+    textMauve: '#B36676',
+    textBrown: '#693741',
+    scrollTrack: '#E8B2BC',
+    scrollThumb: '#F28E9F'
+  },
+  matcha_garden: {
+    bgPink: '#C6DDB6',
+    bgLightPink: '#D7E9CB',
+    panelFill: '#EFF7E9',
+    buttonFill: '#E5F2DC',
+    buttonHover: '#F7FBF4',
+    activeTab: '#F2F9ED',
+    sidebarBg: '#CFE3C1',
+    topBarBg: '#EBF5E4',
+    pillFill: '#DCECD1',
+    borderMauve: '#8AA87B',
+    borderBrown: '#4F6944',
+    textMauve: '#6E8F5F',
+    textBrown: '#3E5734',
+    scrollTrack: '#B8CFA9',
+    scrollThumb: '#97BC84'
+  },
+  lavender_milk: {
+    bgPink: '#D6C4EA',
+    bgLightPink: '#E2D4F1',
+    panelFill: '#F4EEFA',
+    buttonFill: '#ECE2F7',
+    buttonHover: '#FAF7FD',
+    activeTab: '#F6F1FC',
+    sidebarBg: '#DDD0EE',
+    topBarBg: '#F0E8F8',
+    pillFill: '#E4D7F3',
+    borderMauve: '#9F88BE',
+    borderBrown: '#5B4875',
+    textMauve: '#856CA8',
+    textBrown: '#493763',
+    scrollTrack: '#C8B5DF',
+    scrollThumb: '#B098CE'
+  },
+  honey_peach: {
+    bgPink: '#FAD0B6',
+    bgLightPink: '#FCE0CE',
+    panelFill: '#FFF2EA',
+    buttonFill: '#FDE8DA',
+    buttonHover: '#FFF9F5',
+    activeTab: '#FFF4ED',
+    sidebarBg: '#FBD8C2',
+    topBarBg: '#FDECE2',
+    pillFill: '#FADCCB',
+    borderMauve: '#C9967B',
+    borderBrown: '#7A513D',
+    textMauve: '#B37B60',
+    textBrown: '#66402E',
+    scrollTrack: '#EBC2AA',
+    scrollThumb: '#F2A982'
+  },
+  christmas: {
+    bgPink: '#C95A5A',
+    bgLightPink: '#DF8787',
+    panelFill: '#FAF2E3',
+    buttonFill: '#F4E5CA',
+    buttonHover: '#FFFDF7',
+    activeTab: '#FCF6EA',
+    sidebarBg: '#B54848',
+    topBarBg: '#F4E6CE',
+    pillFill: '#EAD7B4',
+    borderMauve: '#2E5A44',
+    borderBrown: '#224534',
+    textMauve: '#8E2A2A',
+    textBrown: '#224534',
+    scrollTrack: '#D6B88C',
+    scrollThumb: '#C84B4B'
+  }
+};
+
 const THEME = {
-  bgPink: '#FBC6CC',
-  bgLightPink: '#FCD5DA',
-  panelFill: '#FDECEF',
-  buttonFill: '#FCE6E9',
-  buttonHover: '#FFF2F4',
-  activeTab: '#FDEFEF',
-  sidebarBg: '#FBCBD1',
-  topBarBg: '#FDE8EB',
-  pillFill: '#F9DFE3',
-  borderMauve: '#C998A2',
-  borderBrown: '#8C6B6E',
-  textMauve: '#B67D8A',
-  textBrown: '#734B4F',
+  ...THEMES_PALETTES.original_pink,
   logoPink: '#FBAAB4',
   logoShadow: '#EC7C8A',
-  scrollTrack: '#EBC2C7',
-  scrollThumb: '#F7A9B3',
   coinGold: '#FBE067',
   coinStroke: '#E3B93B',
   gemPink: '#ED2553',
   gemDark: '#B9143A'
 };
+
+function applyEquippedTheme(themeId = 'original_pink') {
+  const palette = THEMES_PALETTES[themeId] || THEMES_PALETTES.original_pink;
+  Object.assign(THEME, palette);
+  if (typeof document !== 'undefined' && document.body) {
+    document.body.style.backgroundColor = THEME.bgPink;
+  }
+  if (typeof DashboardScreen !== 'undefined') {
+    DashboardScreen.radialBlurCanvas = null;
+  }
+  if (typeof WorkdayScreen !== 'undefined') {
+    WorkdayScreen.pausedBlurCanvas = null;
+  }
+}
 
 // Responsive scaling helpers (maps virtual 1280x720 to any browser window)
 const Viewport = {

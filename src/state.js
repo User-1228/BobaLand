@@ -1,11 +1,13 @@
-// Central game state & per-user local account persistence for BobaLand Prototype
+// Central game state & per-user local account persistence for BobaLand
 
 const SCREENS = {
   WELCOME: 'welcome',
   DASHBOARD: 'dashboard',
   MENU: 'menu',
-  TOPPINGS: 'toppings',
+  SHOP: 'shop',
   UPGRADE: 'upgrade',
+  LEADERBOARD: 'leaderboard',
+  DUO: 'duo',
   WORKDAY: 'workday',
   DAY_SUMMARY: 'day_summary'
 };
@@ -29,20 +31,33 @@ const GameState = {
   BASE_H: 720,
 
   currentAccountKey: null,
+  currentUid: null,
 
   player: {
     name: 'PlayerName',
-    level: 1,
-    xp: 0,
     coins: 120,
     gems: 15,
     day: 1
   },
 
+  // Manually purchased / starter drink IDs
   unlockedDrinks: [],
+  welcomeTutorialSeen: true,
 
   authModal: null,
   authError: '',
+  authLoading: false,
+
+  duo: {
+    roomCode: null,
+    hostUid: null,
+    isHost: false,
+    status: 'idle',
+    players: {},
+    roles: {}
+  },
+  onlinePlayers: [],
+  incomingInvite: null,
 
   // Dashboard state
   uiHidden: false,
@@ -63,8 +78,18 @@ const GameState = {
   workday: {
     mode: 'day',
     activePreOrderId: null,
+    paused: false,
+    pausedBy: null,
+    pausedByName: '',
+    duoStarted: false,
+    readyPlayers: {},
+    duoPlayerUpgrades: {},
+    confirmExit: false,
     timeRemaining: 120,
+    startFlashTimer: 0,
+    dayCompleted: false,
     dailyCoins: 0,
+    dailyGems: 0,
     ordersCompleted: 0,
     ordersCorrect: 0,
     currentCustomer: null,
@@ -73,27 +98,38 @@ const GameState = {
     customerAnim: { phase: 'present', offsetX: 0 },
     activePopup: null, // null | 'cup' | 'ice' | 'sugar'
     feedback: null,
+    // Independent timed preparation state for every individual station
+    prep: {},
     drink: {
       temp: null,
       size: null,
       teaBase: null,
+      milk: false,
+      syrup: false,
       fruit: 'None',
       sugar: null,
       ice: null,
       toppings: [],
-      hasStraw: false
+      hasStraw: false,
+      sealed: false
     }
   },
 
   selectedCategory: 'Milk Tea',
   selectedDrink: null,
+  pendingUnlockDrink: null,
+  selectedShopCategory: 'Themes',
+  selectedUpgradeCategory: 'Topping Preparation',
+  pendingShopItem: null,
+  pendingShopCategory: null,
+  pendingUpgrade: null,
+  ownedThemes: ['original_pink'],
+  equippedTheme: 'original_pink',
+  ownedDecorations: [],
+  equippedDecorations: [],
 
   unlockedToppings: ['pearls', 'pudding', 'coconut_jelly', 'grass_jelly'],
-  upgrades: {
-    tea_dispenser: 1,
-    ice_maker: 1,
-    cup_sealer: 1
-  },
+  upgrades: {},
 
   preOrders: []
 };
@@ -114,12 +150,24 @@ function normalizeSugarLabel(s) {
   return s;
 }
 
-function getUnlockedDrinksForLevel(lvl = GameState.player.level || 1) {
+function getStarterDrinkIds() {
+  if (typeof DRINKS_DATA === 'undefined') return ['classical_pearl_milk_tea'];
+  const ids = [];
+  for (const cat of Object.keys(DRINKS_DATA)) {
+    for (const d of DRINKS_DATA[cat]) {
+      if (d.starter) ids.push(d.id);
+    }
+  }
+  return ids;
+}
+
+function getUnlockedDrinksList(unlockedIds = GameState.unlockedDrinks) {
   if (typeof DRINKS_DATA === 'undefined') return [];
+  const set = new Set(unlockedIds && unlockedIds.length ? unlockedIds : getStarterDrinkIds());
   const list = [];
   for (const cat of Object.keys(DRINKS_DATA)) {
     for (const d of DRINKS_DATA[cat]) {
-      if ((d.unlockLevel || 1) <= lvl) {
+      if (set.has(d.id)) {
         list.push(d);
       }
     }
@@ -127,14 +175,90 @@ function getUnlockedDrinksForLevel(lvl = GameState.player.level || 1) {
   return list;
 }
 
-function syncUnlockedDrinks() {
-  GameState.unlockedDrinks = getUnlockedDrinksForLevel(GameState.player.level).map((d) => d.id);
+function isDrinkUnlocked(drinkId) {
+  return GameState.unlockedDrinks.includes(drinkId);
+}
+
+function purchaseDrink(drink) {
+  if (!drink || isDrinkUnlocked(drink.id)) return false;
+  const cost = drink.unlockCost || 0;
+  if (GameState.player.coins < cost) {
+    showToast(t('not_enough_coins'));
+    return false;
+  }
+  GameState.player.coins -= cost;
+  GameState.unlockedDrinks.push(drink.id);
+  savePlayerSession();
+  showToast(t('unlocked_toast', { name: tData(drink.name) }));
+  return true;
+}
+
+function isShopItemOwned(category, itemId) {
+  if (category === 'Themes') return GameState.ownedThemes.includes(itemId);
+  if (category === 'Decorations') return GameState.ownedDecorations.includes(itemId);
+  return false;
+}
+
+function isShopItemEquipped(category, itemId) {
+  if (category === 'Themes') return GameState.equippedTheme === itemId;
+  if (category === 'Decorations') return GameState.equippedDecorations.includes(itemId);
+  return false;
+}
+
+function purchaseShopItem(category, item) {
+  if (!item) return false;
+  if (isShopItemOwned(category, item.id)) return true;
+  const cost = item.price || 0;
+  if (GameState.player.gems < cost) {
+    showToast(t('shop_need_gems', { price: cost }));
+    return false;
+  }
+  GameState.player.gems -= cost;
+  if (category === 'Themes') GameState.ownedThemes.push(item.id);
+  else if (category === 'Decorations') GameState.ownedDecorations.push(item.id);
+
+  savePlayerSession();
+  showToast(t('shop_purchased', { name: tData(item.name) }));
+  return true;
+}
+
+function equipShopItem(category, item) {
+  if (!item || !isShopItemOwned(category, item.id)) return false;
+
+  if (category === 'Themes') {
+    GameState.equippedTheme = item.id;
+    if (typeof applyEquippedTheme === 'function') applyEquippedTheme(item.id);
+    showToast(t('shop_equipped_toast', { name: tData(item.name) }));
+  } else if (category === 'Decorations') {
+    const idx = GameState.equippedDecorations.indexOf(item.id);
+    if (idx >= 0) {
+      GameState.equippedDecorations.splice(idx, 1);
+      showToast(t('shop_unequipped_toast', { name: tData(item.name) }));
+    } else {
+      GameState.equippedDecorations.push(item.id);
+      showToast(t('shop_equipped_toast', { name: tData(item.name) }));
+    }
+    if (typeof DashboardScreen !== 'undefined') DashboardScreen.radialBlurCanvas = null;
+  }
+  savePlayerSession();
+  return true;
+}
+
+function purchaseTheme(item) {
+  return purchaseShopItem('Themes', item);
+}
+
+function equipTheme(themeId, themeName) {
+  return equipShopItem('Themes', { id: themeId, name: themeName });
 }
 
 let _nextPreOrderId = Date.now() % 100000;
 
-function generatePreOrder(level = GameState.player.level, unlockedToppingIds = GameState.unlockedToppings) {
-  const drinks = getUnlockedDrinksForLevel(level);
+function generatePreOrder(
+  unlockedIds = GameState.unlockedDrinks,
+  unlockedToppingIds = GameState.unlockedToppings
+) {
+  const drinks = getUnlockedDrinksList(unlockedIds);
   if (drinks.length === 0) return null;
 
   const chosen = drinks[Math.floor(Math.random() * drinks.length)];
@@ -165,8 +289,10 @@ function generatePreOrder(level = GameState.player.level, unlockedToppingIds = G
   return {
     id: _nextPreOrderId,
     customer,
-    drinkName: chosen.name,
+    drinkName: temp === 'Warm' ? `Warm ${chosen.name}` : chosen.name,
     teaBase: chosen.teaBase,
+    milk: Boolean(chosen.milk),
+    syrup: Boolean(chosen.syrup),
     fruit: chosen.fruit || 'None',
     temp,
     size,
@@ -179,37 +305,107 @@ function generatePreOrder(level = GameState.player.level, unlockedToppingIds = G
   };
 }
 
+function buildDefaultUpgrades() {
+  const map = {};
+  if (typeof UPGRADES_DATA !== 'undefined') {
+    for (const u of UPGRADES_DATA) {
+      map[u.id] = 1;
+    }
+  }
+  return map;
+}
+
 function createFreshProfile(name) {
   const defaultToppings = ['pearls', 'pudding', 'coconut_jelly', 'grass_jelly'];
+  const starterDrinks = getStarterDrinkIds();
   const preOrders = [];
   for (let i = 0; i < 5; i++) {
-    const po = generatePreOrder(1, defaultToppings);
+    const po = generatePreOrder(starterDrinks, defaultToppings);
     if (po) preOrders.push(po);
   }
   return {
     player: {
       name,
-      level: 1,
-      xp: 0,
       coins: 120,
       gems: 15,
       day: 1
     },
+    unlockedDrinks: starterDrinks,
     unlockedToppings: [...defaultToppings],
-    upgrades: {
-      tea_dispenser: 1,
-      ice_maker: 1,
-      cup_sealer: 1
-    },
-    preOrders
+    ownedThemes: ['original_pink'],
+    equippedTheme: 'original_pink',
+    ownedDecorations: [],
+    equippedDecorations: [],
+    upgrades: buildDefaultUpgrades(),
+    preOrders,
+    welcomeTutorialSeen: false
   };
 }
 
 function applyProfileToState(profile, accountKey) {
   GameState.currentAccountKey = accountKey;
-  GameState.player = { ...profile.player };
+  const p = profile.player || {};
+  GameState.player = {
+    name: p.name || 'PlayerName',
+    coins: typeof p.coins === 'number' ? p.coins : 120,
+    gems: typeof p.gems === 'number' ? p.gems : 15,
+    day: typeof p.day === 'number' ? p.day : 1
+  };
+
+  const starters = getStarterDrinkIds();
+  const savedUnlocked = Array.isArray(profile.unlockedDrinks) ? profile.unlockedDrinks : [];
+  GameState.unlockedDrinks = Array.from(new Set([...starters, ...savedUnlocked]));
+
   GameState.unlockedToppings = [...(profile.unlockedToppings || ['pearls', 'pudding', 'coconut_jelly', 'grass_jelly'])];
-  GameState.upgrades = { tea_dispenser: 1, ice_maker: 1, cup_sealer: 1, ...(profile.upgrades || {}) };
+  const savedThemes = Array.isArray(profile.ownedThemes) ? profile.ownedThemes : [];
+  GameState.ownedThemes = Array.from(new Set(['original_pink', ...savedThemes]));
+  GameState.equippedTheme = GameState.ownedThemes.includes(profile.equippedTheme)
+    ? profile.equippedTheme
+    : 'original_pink';
+
+  const savedDeco = Array.isArray(profile.ownedDecorations)
+    ? profile.ownedDecorations
+    : Array.isArray(profile.ownedFurniture)
+    ? profile.ownedFurniture
+    : [];
+  GameState.ownedDecorations = [...savedDeco];
+
+  const savedEqDeco = Array.isArray(profile.equippedDecorations)
+    ? profile.equippedDecorations
+    : Array.isArray(profile.equippedFurniture)
+    ? profile.equippedFurniture
+    : [];
+  GameState.equippedDecorations = savedEqDeco.filter((id) => GameState.ownedDecorations.includes(id));
+
+  GameState.pendingShopItem = null;
+  GameState.pendingShopCategory = null;
+  if (typeof applyEquippedTheme === 'function') {
+    applyEquippedTheme(GameState.equippedTheme);
+  }
+  const savedUpg = profile.upgrades || {};
+  const defaults = buildDefaultUpgrades();
+  // Preserve old upgrade progress by mapping legacy keys if present
+  if (savedUpg.tea_dispenser && !savedUpg.tea_black) {
+    defaults.tea_black = savedUpg.tea_dispenser;
+    defaults.tea_green = savedUpg.tea_dispenser;
+    defaults.tea_oolong = savedUpg.tea_dispenser;
+    defaults.tea_jasmine = savedUpg.tea_dispenser;
+  }
+  if (savedUpg.fruit_cutter && !savedUpg.fruit_strawberry) {
+    defaults.fruit_strawberry = savedUpg.fruit_cutter;
+    defaults.fruit_mango = savedUpg.fruit_cutter;
+    defaults.fruit_peach = savedUpg.fruit_cutter;
+    defaults.fruit_lemon = savedUpg.fruit_cutter;
+  }
+  if (savedUpg.topping_cooker && !savedUpg.top_pearls) {
+    defaults.top_pearls = savedUpg.topping_cooker;
+    defaults.top_pudding = savedUpg.topping_cooker;
+    defaults.top_coconut_jelly = savedUpg.topping_cooker;
+    defaults.top_grass_jelly = savedUpg.topping_cooker;
+    defaults.top_crystal_boba = savedUpg.topping_cooker;
+    defaults.top_cheese_foam = savedUpg.topping_cooker;
+  }
+  GameState.upgrades = { ...defaults, ...savedUpg };
   GameState.preOrders = (profile.preOrders || []).map((po) => ({
     ...po,
     temp: po.temp || 'Cold',
@@ -220,7 +416,9 @@ function applyProfileToState(profile, accountKey) {
   GameState.preOrderSpawnTimer = 0;
   GameState.settingsModal = false;
   GameState.confirmReset = false;
-  syncUnlockedDrinks();
+  GameState.pendingUnlockDrink = null;
+  GameState.welcomeTutorialSeen =
+    profile.welcomeTutorialSeen === undefined ? true : Boolean(profile.welcomeTutorialSeen);
 }
 
 function readAccountsMap() {
@@ -235,9 +433,7 @@ function readAccountsMap() {
 function writeAccountsMap(map) {
   try {
     localStorage.setItem(ACCOUNTS_STORAGE_KEY, JSON.stringify(map));
-  } catch (e) {
-    // Ignore storage quota errors
-  }
+  } catch (e) {}
 }
 
 function signUpAccount(username, password) {
@@ -282,34 +478,44 @@ function resetCurrentPlayerProgress() {
   accounts[key] = { password: existingPassword, ...fresh };
   writeAccountsMap(accounts);
   applyProfileToState(fresh, key);
+  if (typeof FirebaseService !== 'undefined' && GameState.currentUid) {
+    FirebaseService.saveProfileToCloud();
+    FirebaseService.syncLeaderboardEntry();
+  }
 }
 
-function savePlayerSession() {
+function savePlayerSession(skipCloud = false) {
   if (!GameState.currentAccountKey) return;
-  syncUnlockedDrinks();
   const accounts = readAccountsMap();
   const existing = accounts[GameState.currentAccountKey] || {};
   accounts[GameState.currentAccountKey] = {
     password: existing.password || '',
     player: { ...GameState.player },
+    unlockedDrinks: [...GameState.unlockedDrinks],
     unlockedToppings: [...GameState.unlockedToppings],
+    ownedThemes: [...GameState.ownedThemes],
+    equippedTheme: GameState.equippedTheme,
+    ownedDecorations: [...GameState.ownedDecorations],
+    equippedDecorations: [...GameState.equippedDecorations],
     upgrades: { ...GameState.upgrades },
-    preOrders: GameState.preOrders.map((po) => ({ ...po, toppings: [...po.toppings] }))
+    preOrders: GameState.preOrders.map((po) => ({ ...po, toppings: [...po.toppings] })),
+    welcomeTutorialSeen: Boolean(GameState.welcomeTutorialSeen)
   };
   writeAccountsMap(accounts);
+  if (!skipCloud && typeof FirebaseService !== 'undefined' && GameState.currentUid) {
+    FirebaseService.saveProfileToCloud();
+  }
 }
 
 function loadPlayerSession() {
-  syncUnlockedDrinks();
-}
-
-function awardOrderXP(amount = 25) {
-  GameState.player.xp = (GameState.player.xp || 0) + amount;
-  const newLevel = GameState.player.xp >= 125 ? 3 : GameState.player.xp >= 50 ? 2 : 1;
-  if (newLevel > GameState.player.level) {
-    GameState.player.level = newLevel;
-    syncUnlockedDrinks();
-    showToast(`Level Up! Lv.${newLevel} — New drinks unlocked in Menu!`, 200);
+  if (GameState.unlockedDrinks.length === 0) {
+    GameState.unlockedDrinks = getStarterDrinkIds();
+  }
+  if (!GameState.upgrades || Object.keys(GameState.upgrades).length === 0) {
+    GameState.upgrades = buildDefaultUpgrades();
+  }
+  if (typeof applyEquippedTheme === 'function') {
+    applyEquippedTheme(GameState.equippedTheme);
   }
 }
 

@@ -1,0 +1,49 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Player save profiles: strictly private to the authenticated owner
+    match /users/{uid} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
+
+    // Unique username registry (public get for availability check, single-owner create only)
+    match /usernames/{usernameLower} {
+      allow get: if true;
+      allow list: if false;
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(['uid', 'username'])
+        && request.resource.data.uid == request.auth.uid
+        && !exists(/databases/$(database)/documents/usernames/$(usernameLower));
+      allow update, delete: if false;
+    }
+
+    // Online Leaderboard: readable by any signed-in player,
+    // writable only by the owner with bounded incremental coin/day updates
+    match /leaderboard/{uid} {
+      allow read: if request.auth != null;
+
+      allow create: if request.auth != null
+        && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['uid', 'username', 'coins', 'day', 'updatedAt'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.coins is int
+        && request.resource.data.coins >= 0
+        && request.resource.data.coins <= 500
+        && request.resource.data.day is int
+        && request.resource.data.day >= 1;
+
+      allow update: if request.auth != null
+        && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['uid', 'username', 'coins', 'day', 'updatedAt'])
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.coins is int
+        && request.resource.data.coins >= resource.data.coins
+        && (request.resource.data.coins - resource.data.coins) <= 1000
+        && request.resource.data.day is int
+        && request.resource.data.day >= resource.data.day
+        && (request.resource.data.day - resource.data.day) <= 1;
+
+      allow delete: if false;
+    }
+  }
+}
